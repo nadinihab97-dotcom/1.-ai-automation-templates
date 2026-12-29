@@ -1,0 +1,148 @@
+{
+    "name": "002 - Ecommerce Price Assistant (Fixed)",
+    "flow": [
+        {
+            "id": 1,
+            "module": "google-email:triggerWatchNewEmails",
+            "version": 4,
+            "parameters": {
+                "from": "",
+                "size": {
+                    "unit": "M",
+                    "amount": null,
+                    "criteria": "larger"
+                },
+                "limit": 5,
+                "folder": "INBOX",
+                "format": "full",
+                "subject": "",
+                "criteria": "is:unread",
+                "markSeen": true,
+                "filterType": "simpleSearch",
+                "excludeWords": "",
+                "includeWords": "",
+                "hasAttachment": false
+            },
+            "mapper": {},
+            "metadata": {
+                "designer": {
+                    "x": 0,
+                    "y": 0
+                }
+            }
+        },
+        {
+            "id": 2,
+            "module": "google-sheets:getSheetContent",
+            "version": 2,
+            "parameters": {},
+            "filter": {
+                "name": "No Self-Reply",
+                "conditions": [
+                    [
+                        {
+                            "a": "{{1.subject}}",
+                            "b": "Re:",
+                            "o": "text:notcontain:ci"
+                        }
+                    ]
+                ]
+            },
+            "mapper": {
+                "from": "drive",
+                "range": "A2:C100",
+                "select": "list",
+                "sheetId": "Sheet1",
+                "spreadsheetId": "YOUR_SPREADSHEET_ID",
+                "tableFirstRow": "1",
+                "includesHeaders": true,
+                "valueRenderOption": "FORMATTED_VALUE",
+                "dateTimeRenderOption": "FORMATTED_STRING"
+            },
+            "metadata": {
+                "designer": {
+                    "x": 300,
+                    "y": 0
+                }
+            }
+        },
+        {
+            "id": 3,
+            "module": "gemini-ai:createACompletionGeminiPro",
+            "version": 1,
+            "parameters": {},
+            "mapper": {
+                "model": "gemini-3.5-flash-lite",
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {
+                                "text": "Customer Subject: {{1.subject}}\nCustomer Message: {{1.fullTextBody}}",
+                                "type": "text"
+                            }
+                        ]
+                    }
+                ],
+                "generationConfig": {
+                    "imageConfig": {},
+                    "thinkingConfig": {}
+                },
+                "system_instruction": {
+                    "parts": [
+                        {
+                            "text": "You are a friendly and professional customer support assistant for an online store. Answer the customer's inquiry accurately using ONLY the provided product row below. Do not invent or guess any prices.\n\nProduct: {{2.`0`}} | Price: {{2.`1`}} | Status: {{2.`2`}}"
+                        }
+                    ]
+                }
+            },
+            "metadata": {
+                "designer": {
+                    "x": 600,
+                    "y": 0
+                }
+            }
+        },
+        {
+            "id": 5,
+            "module": "google-email:sendAnEmail",
+            "version": 4,
+            "parameters": {},
+            "mapper": {
+                "to": [
+                    "{{1.fromEmail}}"
+                ],
+                "content": "{{3.candidates[].content.parts[].text}}",
+                "subject": "Re: {{1.subject}}",
+                "bodyType": "rawHtml"
+            },
+            "metadata": {
+                "designer": {
+                    "x": 900,
+                    "y": 0
+                }
+            }
+        }
+    ],
+    "metadata": {
+        "instant": false,
+        "version": 1,
+        "scenario": {
+            "roundtrips": 1,
+            "maxErrors": 3,
+            "autoCommit": true,
+            "autoCommitTriggerLast": true,
+            "sequential": false,
+            "slots": null,
+            "confidential": false,
+            "dataloss": false,
+            "dlq": false,
+            "freshVariables": false
+        },
+        "designer": {
+            "orphans": []
+        },
+        "zone": "eu1.make.com",
+        "notes": []
+    }
+}
